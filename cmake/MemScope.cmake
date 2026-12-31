@@ -1,0 +1,26 @@
+# memscope_add_leak_test(<target> [LIMIT 64MB] [ARGS ...] [IGNORE text...]
+#                        [BASELINE report.json] [GUARD])
+# Adds a CTest test that runs the target under memscope.
+function(memscope_add_leak_test target)
+  cmake_parse_arguments(ARG "GUARD" "LIMIT;BASELINE" "ARGS;IGNORE" ${ARGN})
+  set(options --headless)
+  if(ARG_LIMIT)
+    list(APPEND options --limit ${ARG_LIMIT})
+  endif()
+  if(ARG_BASELINE)
+    get_filename_component(baseline ${ARG_BASELINE} ABSOLUTE)
+    list(APPEND options --baseline ${baseline})
+  endif()
+  if(ARG_GUARD)
+    list(APPEND options --guard)
+  endif()
+  foreach(item IN LISTS ARG_IGNORE)
+    list(APPEND options --ignore ${item})
+  endforeach()
+  # Linux preloads the agent; other systems must link it.
+  if(WIN32 OR APPLE)
+    target_link_libraries(${target} PRIVATE memscope::agent)
+  endif()
+  add_test(NAME memscope.${target}
+           COMMAND memscope run ${options} -- $<TARGET_FILE:${target}> ${ARG_ARGS})
+endfunction()

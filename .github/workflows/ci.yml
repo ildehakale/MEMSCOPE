@@ -1,0 +1,51 @@
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --config Release --parallel
+      - run: ctest --test-dir build -C Release --output-on-failure
+  clang:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libclang-dev
+      - run: cmake -S . -B build -DMEMSCOPE_WITH_CLANG=ON
+      - run: cmake --build build --parallel
+      - run: ./build/bin/memscope scan src --clang
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os != 'Windows'
+        run: |
+          ./scripts/install.sh
+          export PATH="$HOME/.local/bin:$PATH"
+          cd examples && memscope check clean.cpp --headless && memscope scan clean.cpp
+      - if: runner.os == 'Windows'
+        shell: cmd
+        run: call scripts\install.cmd
+      # Like a new terminal: PATH is read from the registry.
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + $env:Path
+          cd examples
+          memscope check clean.cpp --headless
+          if ($LASTEXITCODE) { exit 1 }
+          memscope check leaky.cpp --headless
+          if ($LASTEXITCODE -ne 3) { exit 1 }
+          exit 0

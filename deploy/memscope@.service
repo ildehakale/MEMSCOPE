@@ -1,0 +1,13 @@
+# Install: copy to /etc/systemd/system/
+# Usage: systemctl start memscope@nginx
+[Unit]
+Description=memscope memory watcher (%i)
+After=network.target
+
+[Service]
+ExecStart=/usr/local/bin/memscope attach --name %i --wait 60 --headless --log-every 30
+Restart=on-success
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

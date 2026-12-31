@@ -1,0 +1,10 @@
+# Watches a running service from a sidecar, without changing it.
+services:
+  app:
+    image: my-app:latest        # your own image
+
+  memscope:
+    build: ..
+    pid: "service:app"          # sees the app's processes
+    depends_on: [app]
+    command: ["attach", "--name", "my-app", "--wait", "30", "--limit", "256MB", "--headless", "--log-every", "10"]
